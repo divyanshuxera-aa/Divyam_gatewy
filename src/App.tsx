@@ -9,6 +9,7 @@ import { AmbientVideoOverlay } from './components/AmbientVideoOverlay';
 import { CyberBackdrop } from './components/CyberBackdrop';
 import { DivyamBrandLockup } from './components/DivyamLogo';
 import { LoadingScreen } from './components/LoadingScreen';
+import { GlobalClickRipple, useAnimatedStage } from './components/MotionSystem';
 import { PaymentModal } from './components/PaymentModal';
 import { PurchaseCard } from './components/PurchaseCard';
 import { SuccessScreen } from './components/SuccessScreen';
@@ -22,6 +23,7 @@ const DEFAULT_CONFIG: PublicConfig = {
   validity: 'Lifetime',
   gatewayConfigured: false,
   gatewayName: 'FamGateway',
+  keyAvailable: true,
 };
 
 export default function App() {
@@ -41,6 +43,26 @@ export default function App() {
   const [isVerifying, setIsVerifying] = useState(false);
   const [isCancelling, setIsCancelling] = useState(false);
   const [inlineError, setInlineError] = useState<string | null>(null);
+  const [cachedOrder, setCachedOrder] = useState<OrderResponse | null>(null);
+
+  useEffect(() => {
+    if (activeOrder) {
+      setCachedOrder(activeOrder);
+    }
+  }, [activeOrder]);
+
+  const targetStoreStage = !activeOrder
+    ? 'purchase'
+    : activeOrder.status === 'SUCCESS' && activeOrder.licenseKey
+      ? 'success'
+      : 'payment';
+
+  const { renderedKey: renderedView, isExiting: isViewExiting } = useAnimatedStage(view, 220);
+  const { renderedKey: renderedStage, isExiting: isStageExiting } = useAnimatedStage(
+    targetStoreStage,
+    240,
+  );
+  const displayOrder = activeOrder ?? cachedOrder;
 
   const navigate = useCallback((nextView: ViewMode) => {
     setView(nextView);
@@ -110,26 +132,33 @@ export default function App() {
     }
   }, [verifyOrderOnServer]);
 
-  // Automatic background polling while order is PENDING so webhooks flip UI automatically
+  // Automatic background sync: updates PENDING orders when verified AND keeps open SUCCESS key in sync with central DB
   useEffect(() => {
-    if (!activeOrder || activeOrder.status !== 'PENDING' || view !== 'store') {
+    if (
+      !activeOrder ||
+      (activeOrder.status !== 'PENDING' && activeOrder.status !== 'SUCCESS') ||
+      view !== 'store'
+    ) {
       return;
     }
+    const pollMs = activeOrder.status === 'PENDING' ? 5000 : 8000;
     const intervalId = window.setInterval(async () => {
       try {
         const res = await fetch(`/api/orders/${encodeURIComponent(activeOrder.orderId)}`);
         if (!res.ok) return;
         const data = (await res.json()) as OrderResponse;
-        if (data.status !== activeOrder.status || (data.licenseKey && !activeOrder.licenseKey)) {
+        if (data.status !== activeOrder.status || data.licenseKey !== activeOrder.licenseKey) {
           setActiveOrder(data);
           if (data.status === 'SUCCESS' && data.licenseKey) {
             setLastVerifiedOrder(data);
+          } else if (data.status === 'SUCCESS' && !data.licenseKey) {
+            setLastVerifiedOrder(null);
           }
         }
       } catch {
         // Ignore transient polling failures
       }
-    }, 5000);
+    }, pollMs);
     return () => window.clearInterval(intervalId);
   }, [activeOrder, view]);
 
@@ -184,6 +213,7 @@ export default function App() {
 
   return (
     <div className="relative min-h-screen flex flex-col text-slate-100">
+      <GlobalClickRipple />
       <CyberBackdrop />
       <AmbientVideoOverlay />
 
@@ -199,7 +229,7 @@ export default function App() {
             navigate('store');
             handleResetToStore();
           }}
-          className="cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 rounded-md"
+          className="cursor-pointer rounded-md transition-transform duration-150 hover:scale-[1.015] active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
           aria-label="DIVYAM BOSS home"
         >
           <DivyamBrandLockup size="md" />
@@ -214,22 +244,34 @@ export default function App() {
           <button
             type="button"
             onClick={() => navigate(view === 'admin' ? 'store' : 'admin')}
-            className="cursor-pointer text-xs font-medium text-slate-400 transition-colors hover:text-cyan-300 whitespace-nowrap shrink-0"
+            className="dboss-btn-neon cursor-pointer rounded-lg border border-transparent px-2.5 py-1 text-xs font-medium text-slate-300 hover:bg-cyan-500/10 hover:text-cyan-200 whitespace-nowrap shrink-0"
           >
             {view === 'admin' ? 'Store' : 'Admin'}
           </button>
         </div>
       </header>
 
-      {/* Main Viewport */}
-      {view === 'admin' ? (
-        <main className="relative z-10 flex-1">
+      {/* Main Viewport with Smooth Page Transitions */}
+      {renderedView === 'admin' ? (
+        <main
+          className={`relative z-10 flex-1 ${
+            isViewExiting ? 'dboss-page-exit' : 'dboss-page-enter-right'
+          }`}
+        >
           <AdminDashboard onBackToStore={() => navigate('store')} />
         </main>
       ) : (
-        <main className="relative z-10 flex flex-1 flex-col items-center justify-center px-4 pb-12 pt-4 sm:px-6">
-          {!activeOrder && (
-            <>
+        <main
+          className={`relative z-10 flex flex-1 flex-col items-center justify-center px-4 pb-12 pt-4 sm:px-6 ${
+            isViewExiting ? 'dboss-page-exit' : 'dboss-page-enter-left'
+          }`}
+        >
+          {renderedStage === 'purchase' && (
+            <div
+              className={`w-full flex flex-col items-center ${
+                isStageExiting ? 'dboss-modal-exit' : 'dboss-section-enter'
+              }`}
+            >
               <PurchaseCard
                 productName={config.productName}
                 priceInr={config.priceInr}
@@ -238,38 +280,62 @@ export default function App() {
                 gatewayConfigured={config.gatewayConfigured}
                 onBuyNow={handleBuyNow}
                 lastVerifiedKey={lastVerifiedOrder?.licenseKey ?? null}
-                onViewVerifiedKey={() => {
-                  if (lastVerifiedOrder) {
-                    setActiveOrder(lastVerifiedOrder);
+                onViewVerifiedKey={async () => {
+                  if (!lastVerifiedOrder) return;
+                  try {
+                    const res = await fetch(
+                      `/api/orders/${encodeURIComponent(lastVerifiedOrder.orderId)}`,
+                    );
+                    if (res.ok) {
+                      const fresh = (await res.json()) as OrderResponse;
+                      setLastVerifiedOrder(fresh.status === 'SUCCESS' && fresh.licenseKey ? fresh : null);
+                      setActiveOrder(fresh);
+                      return;
+                    }
+                  } catch {
+                    // Fallback to last fetched server state if offline momentarily
                   }
+                  setActiveOrder(lastVerifiedOrder);
                 }}
               />
               {inlineError && (
                 <p
-                  className="mt-4 max-w-[404px] text-center text-xs text-rose-400"
+                  className="mt-4 max-w-[404px] text-center text-xs text-rose-400 dboss-stagger"
                   role="alert"
                 >
                   {inlineError}
                 </p>
               )}
-            </>
+            </div>
           )}
 
-          {activeOrder && activeOrder.status === 'SUCCESS' && activeOrder.licenseKey && (
-            <SuccessScreen order={activeOrder} onProceed={handleResetToStore} />
+          {renderedStage === 'success' && displayOrder && (
+            <div
+              className={`w-full flex justify-center ${
+                isStageExiting ? 'dboss-modal-exit' : 'dboss-modal-enter'
+              }`}
+            >
+              <SuccessScreen order={displayOrder} onProceed={handleResetToStore} />
+            </div>
           )}
 
-          {activeOrder && !(activeOrder.status === 'SUCCESS' && activeOrder.licenseKey) && (
-            <PaymentModal
-              order={activeOrder}
-              isVerifying={isVerifying}
-              isCancelling={isCancelling}
-              inlineError={inlineError}
-              onVerify={(utr) => verifyOrderOnServer(activeOrder.orderId, utr)}
-              onCancelOrder={handleCancelOrder}
-              onRetryNewOrder={handleBuyNow}
-              onCloseToHome={handleResetToStore}
-            />
+          {renderedStage === 'payment' && displayOrder && (
+            <div
+              className={`w-full flex justify-center ${
+                isStageExiting ? 'dboss-modal-exit' : 'dboss-modal-enter'
+              }`}
+            >
+              <PaymentModal
+                order={displayOrder}
+                isVerifying={isVerifying}
+                isCancelling={isCancelling}
+                inlineError={inlineError}
+                onVerify={(utr) => verifyOrderOnServer(displayOrder.orderId, utr)}
+                onCancelOrder={handleCancelOrder}
+                onRetryNewOrder={handleBuyNow}
+                onCloseToHome={handleResetToStore}
+              />
+            </div>
           )}
         </main>
       )}

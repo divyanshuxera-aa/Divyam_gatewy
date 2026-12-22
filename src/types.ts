@@ -12,6 +12,7 @@ export interface PublicConfig {
   validity: string;
   gatewayConfigured: boolean;
   gatewayName: string;
+  keyAvailable: boolean;
 }
 
 export interface OrderResponse {
@@ -74,8 +75,28 @@ export interface WebhookLogEntry {
   outcome: string;
 }
 
+export type KeyUpdateAction = 'INITIALIZED' | 'UPDATED' | 'ACTIVATED' | 'DEACTIVATED';
+
+export interface KeyUpdateHistoryEntry {
+  id: string;
+  previousKeyMasked: string;
+  newKeyMasked: string;
+  action: KeyUpdateAction;
+  updatedBy: string;
+  updatedAt: string;
+}
+
+export interface KeyManagementState {
+  currentKey: string;
+  isActive: boolean;
+  updatedAt: string;
+  updatedBy: string;
+  history: KeyUpdateHistoryEntry[];
+}
+
 export interface AdminOverviewResponse {
   stats: AdminOverviewStats;
   orders: AdminOrderRow[];
   webhooks: WebhookLogEntry[];
+  keyManagement: KeyManagementState;
 }

@@ -10,8 +10,9 @@ import {
   XCircle,
 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
-import type { AdminOverviewResponse, PaymentStatus } from '../types';
+import type { AdminOverviewResponse, KeyManagementState, PaymentStatus } from '../types';
 import { DivyamLogo } from './DivyamLogo';
+import { KeyManagementSection } from './KeyManagementSection';
 
 interface AdminDashboardProps {
   onBackToStore: () => void;
@@ -211,8 +212,8 @@ export function AdminDashboard({ onBackToStore }: AdminDashboardProps) {
   if (!token) {
     return (
       <div className="flex min-h-[calc(100vh-76px)] items-center justify-center px-4 py-10">
-        <div className="w-full max-w-[404px] animate-card-reveal">
-          <section className="dboss-card rounded-[22px] px-7 py-8 sm:px-8">
+        <div className="w-full max-w-[404px] dboss-modal-enter">
+          <section className="dboss-card dboss-card-glow rounded-[22px] px-7 py-8 sm:px-8">
             <div className="flex flex-col items-center text-center">
               <DivyamLogo className="h-24 w-24 sm:h-26 sm:w-26" />
               <h1 className="mt-4 font-[var(--font-display)] text-2xl font-bold text-white tracking-wide">
@@ -333,7 +334,7 @@ export function AdminDashboard({ onBackToStore }: AdminDashboardProps) {
             type="button"
             onClick={() => token && loadOverview(token, statusFilter, searchQuery)}
             disabled={loadingOverview}
-            className="flex h-9.5 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900/80 px-3.5 text-xs font-medium text-slate-200 transition-colors hover:border-cyan-500/40 hover:text-white whitespace-nowrap"
+            className="dboss-btn-neon flex h-9.5 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900/80 px-3.5 text-xs font-medium text-slate-200 hover:border-cyan-500/40 hover:text-white whitespace-nowrap"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loadingOverview ? 'animate-spin' : ''}`} aria-hidden="true" />
             <span>Refresh</span>
@@ -341,7 +342,7 @@ export function AdminDashboard({ onBackToStore }: AdminDashboardProps) {
           <button
             type="button"
             onClick={onBackToStore}
-            className="flex h-9.5 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900/80 px-3.5 text-xs font-medium text-slate-200 transition-colors hover:border-slate-500 whitespace-nowrap"
+            className="dboss-btn-neon flex h-9.5 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900/80 px-3.5 text-xs font-medium text-slate-200 hover:border-slate-500 whitespace-nowrap"
           >
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Store</span>
@@ -349,7 +350,7 @@ export function AdminDashboard({ onBackToStore }: AdminDashboardProps) {
           <button
             type="button"
             onClick={handleLogout}
-            className="flex h-9.5 cursor-pointer items-center gap-1.5 rounded-lg border border-rose-500/35 bg-rose-500/10 px-3.5 text-xs font-medium text-rose-300 transition-colors hover:bg-rose-500/20 whitespace-nowrap"
+            className="dboss-btn-neon flex h-9.5 cursor-pointer items-center gap-1.5 rounded-lg border border-rose-500/35 bg-rose-500/10 px-3.5 text-xs font-medium text-rose-300 hover:bg-rose-500/20 whitespace-nowrap"
           >
             <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Sign Out</span>
@@ -395,7 +396,10 @@ export function AdminDashboard({ onBackToStore }: AdminDashboardProps) {
 
       {/* KPI Metrics Row */}
       <div className="mt-6 grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="rounded-xl border border-slate-800 bg-[#06101e]/90 p-5">
+        <div
+          className="rounded-xl border border-slate-800 bg-[#06101e]/90 p-5 transition-colors hover:border-cyan-500/35 dboss-stagger"
+          style={{ '--stagger-i': 0 } as React.CSSProperties}
+        >
           <p className="text-xs font-medium text-slate-400">Total Orders</p>
           <p className="mt-2 font-[var(--font-display)] text-3xl font-bold text-white tabular-nums">
             {stats?.totalOrders ?? '—'}
@@ -405,7 +409,10 @@ export function AdminDashboard({ onBackToStore }: AdminDashboardProps) {
           </p>
         </div>
 
-        <div className="rounded-xl border border-slate-800 bg-[#06101e]/90 p-5">
+        <div
+          className="rounded-xl border border-slate-800 bg-[#06101e]/90 p-5 transition-colors hover:border-emerald-500/35 dboss-stagger"
+          style={{ '--stagger-i': 1 } as React.CSSProperties}
+        >
           <p className="text-xs font-medium text-slate-400">Successful Payments</p>
           <p className="mt-2 font-[var(--font-display)] text-3xl font-bold text-emerald-400 tabular-nums">
             {stats?.successfulPayments ?? '—'}
@@ -413,7 +420,10 @@ export function AdminDashboard({ onBackToStore }: AdminDashboardProps) {
           <p className="mt-1 text-xs text-slate-500">Verified keys issued</p>
         </div>
 
-        <div className="rounded-xl border border-slate-800 bg-[#06101e]/90 p-5">
+        <div
+          className="rounded-xl border border-slate-800 bg-[#06101e]/90 p-5 transition-colors hover:border-amber-500/35 dboss-stagger"
+          style={{ '--stagger-i': 2 } as React.CSSProperties}
+        >
           <p className="text-xs font-medium text-slate-400">Pending Payments</p>
           <p className="mt-2 font-[var(--font-display)] text-3xl font-bold text-amber-300 tabular-nums">
             {stats?.pendingPayments ?? '—'}
@@ -421,7 +431,10 @@ export function AdminDashboard({ onBackToStore }: AdminDashboardProps) {
           <p className="mt-1 text-xs text-slate-500">Awaiting confirmation</p>
         </div>
 
-        <div className="rounded-xl border border-slate-800 bg-[#06101e]/90 p-5">
+        <div
+          className="rounded-xl border border-slate-800 bg-[#06101e]/90 p-5 transition-colors hover:border-rose-500/35 dboss-stagger"
+          style={{ '--stagger-i': 3 } as React.CSSProperties}
+        >
           <p className="text-xs font-medium text-slate-400">Failed Payments</p>
           <p className="mt-2 font-[var(--font-display)] text-3xl font-bold text-rose-400 tabular-nums">
             {stats ? stats.failedPayments + stats.verificationErrors : '—'}
@@ -431,6 +444,32 @@ export function AdminDashboard({ onBackToStore }: AdminDashboardProps) {
           </p>
         </div>
       </div>
+
+      {/* Key Management & Update History */}
+      {overview?.keyManagement && token && (
+        <KeyManagementSection
+          token={token}
+          keyManagement={overview.keyManagement}
+          onUpdated={(nextKeyState: KeyManagementState) => {
+            setOverview((prev) =>
+              prev
+                ? {
+                    ...prev,
+                    keyManagement: nextKeyState,
+                    orders: prev.orders.map((ord) =>
+                      ord.status === 'SUCCESS'
+                        ? {
+                            ...ord,
+                            licenseKey: nextKeyState.isActive ? nextKeyState.currentKey : null,
+                          }
+                        : ord,
+                    ),
+                  }
+                : prev,
+            );
+          }}
+        />
+      )}
 
       {/* Filters & Search */}
       <div className="mt-8 flex flex-col md:flex-row md:items-center justify-between gap-3">

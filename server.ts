@@ -7,10 +7,12 @@ import { createServer as createViteServer } from 'vite';
 import {
   appendWebhookLog,
   findOrderById,
-  generateLicenseKey,
   generateOrderId,
+  getActiveKeyConfig,
   hashPasswordScrypt,
+  maskLicenseKey,
   readDatabase,
+  sanitizeAndValidateLicenseKey,
   verifyPasswordScrypt,
   withDatabaseTransaction,
   type StoredOrder,
@@ -21,7 +23,13 @@ import {
   verifyFamGatewayOrder,
   verifyFamGatewayWebhookSignature,
 } from './server/famgateway.ts';
-import type { AdminOverviewResponse, OrderResponse, PublicConfig } from './src/types.ts';
+import type {
+  AdminOverviewResponse,
+  KeyManagementState,
+  KeyUpdateAction,
+  OrderResponse,
+  PublicConfig,
+} from './src/types.ts';
 
 dotenv.config();
 
@@ -32,7 +40,7 @@ const PRODUCT_VALIDITY = 'Lifetime';
 
 // In-memory admin sessions (tokens held only in client React memory, sent via Bearer header)
 const ADMIN_SESSION_TTL_MS = 12 * 60 * 60 * 1000;
-const adminSessions = new Map<string, { expiresAt: number }>();
+const adminSessions = new Map<string, { adminId: string; expiresAt: number }>();
 
 // Lightweight sliding-window rate limiter
 const rateBuckets = new Map<string, { count: number; resetAt: number }>();
@@ -88,12 +96,36 @@ function requireAdminAuth(req: Request, res: Response, next: NextFunction): void
     res.status(401).json({ error: 'Admin session expired. Please sign in again.' });
     return;
   }
+  res.locals.adminId = session.adminId;
   next();
+}
+
+function buildKeyManagementState(): KeyManagementState {
+  const db = readDatabase();
+  const active = db.activeKeyConfig ?? getActiveKeyConfig();
+  return {
+    currentKey: active.currentKey,
+    isActive: active.isActive,
+    updatedAt: active.updatedAt,
+    updatedBy: active.updatedBy,
+    history: db.keyUpdateHistory.slice(0, 50),
+  };
 }
 
 function toOrderResponse(order: StoredOrder): OrderResponse {
   // STRICT: Never reveal a license key unless verified payment succeeded server-side
-  const canRevealKey = order.status === 'SUCCESS' && Boolean(order.verifiedAt) && Boolean(order.licenseKey);
+  const isVerifiedPaid = order.status === 'SUCCESS' && Boolean(order.verifiedAt);
+  const activeKey = isVerifiedPaid ? getActiveKeyConfig() : null;
+  const effectiveKey =
+    isVerifiedPaid && activeKey && activeKey.isActive && activeKey.currentKey
+      ? activeKey.currentKey
+      : null;
+
+  const errorMessage =
+    isVerifiedPaid && activeKey && !activeKey.isActive
+      ? 'Payment verified, but key delivery is currently paused by the administrator. Please check back or contact support with your Order ID.'
+      : order.errorMessage;
+
   return {
     orderId: order.orderId,
     gatewayOrderId: order.gatewayOrderId,
@@ -107,12 +139,12 @@ function toOrderResponse(order: StoredOrder): OrderResponse {
     upiId: order.upiId,
     payeeName: order.payeeName,
     utr: order.utr,
-    errorMessage: order.errorMessage,
+    errorMessage,
     gatewayConfigured: isFamGatewayConfigured(),
     createdAt: order.createdAt,
     updatedAt: order.updatedAt,
     verifiedAt: order.verifiedAt,
-    licenseKey: canRevealKey ? order.licenseKey : null,
+    licenseKey: effectiveKey,
   };
 }
 
@@ -180,12 +212,19 @@ async function applyVerifiedPayment(params: {
     order.utr = normalizedUtr ?? order.utr;
     order.gatewayTxnId = params.gatewayTxnId ?? order.gatewayTxnId;
     order.senderName = params.senderName ?? order.senderName;
-    order.errorMessage = null;
     order.verificationSource = params.source;
     order.verifiedAt = now;
     order.updatedAt = now;
-    if (!order.licenseKey) {
-      order.licenseKey = generateLicenseKey();
+
+    // Assign strictly from the central active key configuration (never hardcoded or inactive)
+    const activeKey = db.activeKeyConfig;
+    if (activeKey && activeKey.isActive && activeKey.currentKey) {
+      order.licenseKey = activeKey.currentKey;
+      order.errorMessage = null;
+    } else {
+      order.licenseKey = null;
+      order.errorMessage =
+        'Payment verified, but key delivery is currently paused by the administrator.';
     }
 
     return { ok: true, code: 200, order };
@@ -349,12 +388,14 @@ async function startServer() {
   // 2. Public Storefront & Payment Endpoints
   // ---------------------------------------------------------------------------
   app.get('/api/config', (_req: Request, res: Response) => {
+    const activeKey = getActiveKeyConfig();
     const config: PublicConfig = {
       productName: PRODUCT_NAME,
       priceInr: PRODUCT_PRICE_INR,
       validity: PRODUCT_VALIDITY,
       gatewayConfigured: isFamGatewayConfigured(),
       gatewayName: 'FamGateway',
+      keyAvailable: activeKey.isActive && Boolean(activeKey.currentKey),
     };
     res.json(config);
   });
@@ -613,7 +654,10 @@ async function startServer() {
     }
 
     const token = crypto.randomBytes(32).toString('hex');
-    adminSessions.set(token, { expiresAt: Date.now() + ADMIN_SESSION_TTL_MS });
+    adminSessions.set(token, {
+      adminId: 'ADMIN-PRIMARY',
+      expiresAt: Date.now() + ADMIN_SESSION_TTL_MS,
+    });
     res.status(201).json({ token });
   });
 
@@ -633,9 +677,11 @@ async function startServer() {
 
     const envPasscode = getEnvAdminPasscode();
     let authorized = false;
+    let adminId = 'ADMIN-PRIMARY';
 
     if (envPasscode.length > 0) {
       authorized = verifyEnvPasscode(password, envPasscode);
+      adminId = 'ADMIN-ENV';
     } else {
       const db = readDatabase();
       if (!db.adminCredential) {
@@ -643,6 +689,7 @@ async function startServer() {
         return;
       }
       authorized = verifyPasswordScrypt(password, db.adminCredential);
+      adminId = 'ADMIN-PRIMARY';
     }
 
     if (!authorized) {
@@ -651,7 +698,10 @@ async function startServer() {
     }
 
     const token = crypto.randomBytes(32).toString('hex');
-    adminSessions.set(token, { expiresAt: Date.now() + ADMIN_SESSION_TTL_MS });
+    adminSessions.set(token, {
+      adminId,
+      expiresAt: Date.now() + ADMIN_SESSION_TTL_MS,
+    });
     res.json({ token });
   });
 
@@ -719,6 +769,7 @@ async function startServer() {
       return true;
     });
 
+    const activeKey = db.activeKeyConfig ?? getActiveKeyConfig();
     const payload: AdminOverviewResponse = {
       stats,
       orders: filtered.map((o) => ({
@@ -734,15 +785,125 @@ async function startServer() {
         customerPhone: o.customerPhone,
         errorMessage: o.errorMessage,
         verificationSource: o.verificationSource,
-        licenseKey: o.status === 'SUCCESS' ? o.licenseKey : null,
+        licenseKey: o.status === 'SUCCESS' && activeKey.isActive ? activeKey.currentKey : null,
         createdAt: o.createdAt,
         updatedAt: o.updatedAt,
         verifiedAt: o.verifiedAt,
       })),
       webhooks: db.webhooks.slice(0, 25),
+      keyManagement: buildKeyManagementState(),
     };
 
     res.json(payload);
+  });
+
+  app.get('/api/admin/key', requireAdminAuth, (_req: Request, res: Response) => {
+    res.json(buildKeyManagementState());
+  });
+
+  app.put('/api/admin/key', requireAdminAuth, async (req: Request, res: Response) => {
+    const ip = getClientIp(req);
+    if (!checkRateLimit(`admin-key:${ip}`, 20, 60_000)) {
+      res.status(429).json({ error: 'Too many key update attempts. Please wait a moment.' });
+      return;
+    }
+
+    const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
+    const hasNewKey = typeof body.newKey === 'string' && body.newKey.trim().length > 0;
+    const hasIsActive = typeof body.isActive === 'boolean';
+
+    if (!hasNewKey && !hasIsActive) {
+      res.status(400).json({ error: 'Provide a new license key or status update.' });
+      return;
+    }
+
+    let validatedNewKey: string | undefined;
+    if (hasNewKey) {
+      const check = sanitizeAndValidateLicenseKey(body.newKey);
+      if (!check.ok || !check.value) {
+        res.status(400).json({ error: check.error || 'Invalid license key format.' });
+        return;
+      }
+      validatedNewKey = check.value;
+    }
+
+    const adminId = String(res.locals.adminId || 'ADMIN-PRIMARY');
+    const updatedState = await withDatabaseTransaction((db) => {
+      const current = db.activeKeyConfig ?? getActiveKeyConfig();
+      const previousKey = current.currentKey;
+      const previousActive = current.isActive;
+      const nextKey = validatedNewKey ?? previousKey;
+      const nextActive = hasIsActive ? (body.isActive as boolean) : previousActive;
+
+      const keyChanged = nextKey !== previousKey;
+      const statusChanged = nextActive !== previousActive;
+
+      if (!keyChanged && !statusChanged) {
+        return {
+          changed: false,
+          state: {
+            currentKey: current.currentKey,
+            isActive: current.isActive,
+            updatedAt: current.updatedAt,
+            updatedBy: current.updatedBy,
+            history: db.keyUpdateHistory.slice(0, 50),
+          },
+        };
+      }
+
+      const now = new Date().toISOString();
+      db.activeKeyConfig = {
+        currentKey: nextKey,
+        isActive: nextActive,
+        updatedAt: now,
+        updatedBy: adminId,
+      };
+
+      let action: KeyUpdateAction = 'UPDATED';
+      if (!keyChanged && statusChanged) {
+        action = nextActive ? 'ACTIVATED' : 'DEACTIVATED';
+      }
+
+      db.keyUpdateHistory.unshift({
+        id: `KH-${crypto.randomBytes(4).toString('hex').toUpperCase()}`,
+        previousKeyMasked: maskLicenseKey(previousKey),
+        newKeyMasked: maskLicenseKey(nextKey),
+        action,
+        updatedBy: adminId,
+        updatedAt: now,
+      });
+
+      if (db.keyUpdateHistory.length > 100) {
+        db.keyUpdateHistory = db.keyUpdateHistory.slice(0, 100);
+      }
+
+      // Synchronize verified orders with the latest active key record
+      if (keyChanged && nextActive) {
+        for (const order of db.orders) {
+          if (order.status === 'SUCCESS' && order.verifiedAt) {
+            order.licenseKey = nextKey;
+            order.updatedAt = now;
+          }
+        }
+      }
+
+      return {
+        changed: true,
+        state: {
+          currentKey: db.activeKeyConfig.currentKey,
+          isActive: db.activeKeyConfig.isActive,
+          updatedAt: db.activeKeyConfig.updatedAt,
+          updatedBy: db.activeKeyConfig.updatedBy,
+          history: db.keyUpdateHistory.slice(0, 50),
+        },
+      };
+    });
+
+    res.json({
+      ok: true,
+      changed: updatedState.changed,
+      keyManagement: updatedState.state,
+    });
   });
 
   app.post('/api/admin/orders/:orderId/reverify', requireAdminAuth, async (req: Request, res: Response) => {

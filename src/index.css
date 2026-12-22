@@ -6,6 +6,16 @@
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
 }
 
+:root {
+  --ease-dboss: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-dboss-exit: cubic-bezier(0.4, 0, 1, 1);
+  --dur-btn: 190ms;
+  --dur-modal-in: 360ms;
+  --dur-modal-out: 240ms;
+  --dur-section-in: 420ms;
+  --dur-section-out: 240ms;
+}
+
 @layer base {
   html,
   body {
@@ -14,45 +24,152 @@
     font-family: var(--font-sans);
     overflow-x: hidden;
   }
+
+  button,
+  a {
+    -webkit-tap-highlight-color: transparent;
+  }
 }
 
 .dboss-card {
   background: linear-gradient(180deg, rgba(8, 17, 30, 0.94) 0%, rgba(5, 11, 22, 0.96) 100%);
-  border: 1px solid rgba(34, 211, 238, 0.24);
+  border: 1px solid rgba(34, 211, 238, 0.26);
   box-shadow:
     0 24px 64px rgba(0, 0, 0, 0.78),
     0 0 42px rgba(6, 182, 212, 0.14),
     inset 0 1px 0 rgba(103, 232, 249, 0.16);
   backdrop-filter: blur(16px);
+  will-change: transform, opacity;
+  transition:
+    border-color 220ms var(--ease-dboss),
+    box-shadow 260ms var(--ease-dboss);
 }
 
+.dboss-card-glow {
+  border-color: rgba(34, 211, 238, 0.4);
+  box-shadow:
+    0 24px 64px rgba(0, 0, 0, 0.8),
+    0 0 48px rgba(14, 165, 233, 0.2),
+    0 0 18px rgba(34, 211, 238, 0.14),
+    inset 0 1px 0 rgba(165, 243, 252, 0.24);
+}
+
+/* Primary futuristic glowing button with animated neon edge sheen */
 .dboss-btn-primary {
+  position: relative;
+  overflow: hidden;
   background: linear-gradient(90deg, #06b6d4 0%, #0ea5e9 52%, #22d3ee 100%);
   box-shadow:
-    0 0 24px rgba(6, 182, 212, 0.36),
-    0 8px 20px rgba(2, 132, 199, 0.3),
-    inset 0 1px 0 rgba(255, 255, 255, 0.35);
-  transition: transform 160ms cubic-bezier(0.16, 1, 0.3, 1),
-    filter 160ms cubic-bezier(0.16, 1, 0.3, 1),
-    box-shadow 160ms cubic-bezier(0.16, 1, 0.3, 1);
+    0 0 22px rgba(6, 182, 212, 0.34),
+    0 8px 20px rgba(2, 132, 199, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.36);
+  transition:
+    transform var(--dur-btn) var(--ease-dboss),
+    filter var(--dur-btn) var(--ease-dboss),
+    box-shadow var(--dur-btn) var(--ease-dboss);
+}
+
+.dboss-btn-primary::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.34) 50%,
+    transparent 100%
+  );
+  transform: translateX(-160%) skewX(-18deg);
+  pointer-events: none;
+  opacity: 0;
 }
 
 .dboss-btn-primary:hover:not(:disabled) {
-  filter: brightness(1.08);
+  filter: brightness(1.09);
+  transform: translateY(-1px);
   box-shadow:
-    0 0 32px rgba(34, 211, 238, 0.5),
-    0 10px 24px rgba(2, 132, 199, 0.38),
-    inset 0 1px 0 rgba(255, 255, 255, 0.45);
+    0 0 34px rgba(34, 211, 238, 0.56),
+    0 10px 26px rgba(2, 132, 199, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+
+.dboss-btn-primary:hover:not(:disabled)::after {
+  opacity: 1;
+  animation: btnNeonSweep 680ms var(--ease-dboss) forwards;
 }
 
 .dboss-btn-primary:active:not(:disabled) {
-  transform: scale(0.985);
+  transform: scale(0.972);
+  transition-duration: 90ms;
+}
+
+/* Secondary futuristic button with neon-blue border hover glow */
+.dboss-btn-neon {
+  position: relative;
+  overflow: hidden;
+  transition:
+    transform var(--dur-btn) var(--ease-dboss),
+    border-color var(--dur-btn) var(--ease-dboss),
+    background-color var(--dur-btn) var(--ease-dboss),
+    color var(--dur-btn) var(--ease-dboss),
+    box-shadow var(--dur-btn) var(--ease-dboss);
+}
+
+.dboss-btn-neon:hover:not(:disabled) {
+  transform: translateY(-1px);
+  border-color: rgba(56, 189, 248, 0.62);
+  box-shadow:
+    0 0 18px rgba(14, 165, 233, 0.24),
+    inset 0 0 12px rgba(34, 211, 238, 0.08);
+}
+
+.dboss-btn-neon:active:not(:disabled) {
+  transform: scale(0.975);
+  transition-duration: 90ms;
+}
+
+/* Click ripple element injected dynamically (never blocks pointer events) */
+.dboss-ripple {
+  position: absolute;
+  border-radius: 9999px;
+  pointer-events: none;
+  transform: translate(-50%, -50%) scale(0);
+  background: radial-gradient(
+    circle,
+    rgba(224, 242, 254, 0.5) 0%,
+    rgba(34, 211, 238, 0.24) 50%,
+    transparent 75%
+  );
+  animation: dbossRipple 520ms var(--ease-dboss) forwards;
+  will-change: transform, opacity;
+  z-index: 2;
 }
 
 .dboss-avatar-ring {
   box-shadow:
     0 0 26px rgba(6, 182, 212, 0.48),
     0 0 56px rgba(14, 165, 233, 0.22);
+}
+
+@keyframes btnNeonSweep {
+  0% {
+    transform: translateX(-160%) skewX(-18deg);
+  }
+  100% {
+    transform: translateX(340%) skewX(-18deg);
+  }
+}
+
+@keyframes dbossRipple {
+  0% {
+    transform: translate(-50%, -50%) scale(0);
+    opacity: 0.9;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(2.8);
+    opacity: 0;
+  }
 }
 
 @keyframes spinSlow {
@@ -87,10 +204,10 @@
 
 @keyframes checkPop {
   0% {
-    transform: scale(0.65);
+    transform: scale(0.6);
     opacity: 0;
   }
-  70% {
+  65% {
     transform: scale(1.08);
     opacity: 1;
   }
@@ -100,14 +217,119 @@
   }
 }
 
-@keyframes cardReveal {
+@keyframes sectionEnter {
   0% {
     opacity: 0;
-    transform: translateY(14px) scale(0.98);
+    transform: translateY(16px) scale(0.985);
   }
   100% {
     opacity: 1;
     transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes sectionExit {
+  0% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.985);
+  }
+}
+
+@keyframes modalEnter {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.945);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes modalExit {
+  0% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(8px) scale(0.955);
+  }
+}
+
+@keyframes backdropEnter {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes backdropExit {
+  0% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes pageEnterFromRight {
+  0% {
+    opacity: 0;
+    transform: translateX(22px) scale(0.99);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+@keyframes pageEnterFromLeft {
+  0% {
+    opacity: 0;
+    transform: translateX(-22px) scale(0.99);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+@keyframes pageExit {
+  0% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(8px) scale(0.988);
+  }
+}
+
+@keyframes staggerReveal {
+  0% {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes neonBorderPulse {
+  0%,
+  100% {
+    opacity: 0.65;
+  }
+  50% {
+    opacity: 1;
   }
 }
 
@@ -136,11 +358,69 @@
 }
 
 .animate-check-pop {
-  animation: checkPop 460ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: checkPop 460ms var(--ease-dboss) forwards;
 }
 
 .animate-card-reveal {
-  animation: cardReveal 420ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: modalEnter var(--dur-modal-in) var(--ease-dboss) forwards;
+  will-change: transform, opacity;
+}
+
+.dboss-section-enter {
+  animation: sectionEnter var(--dur-section-in) var(--ease-dboss) both;
+  will-change: transform, opacity;
+}
+
+.dboss-section-exit {
+  animation: sectionExit var(--dur-section-out) var(--ease-dboss-exit) both;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+.dboss-modal-enter {
+  animation: modalEnter var(--dur-modal-in) var(--ease-dboss) both;
+  will-change: transform, opacity;
+}
+
+.dboss-modal-exit {
+  animation: modalExit var(--dur-modal-out) var(--ease-dboss-exit) both;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+.dboss-backdrop-enter {
+  animation: backdropEnter 260ms var(--ease-dboss) both;
+}
+
+.dboss-backdrop-exit {
+  animation: backdropExit 220ms var(--ease-dboss-exit) both;
+  pointer-events: none;
+}
+
+.dboss-page-enter-right {
+  animation: pageEnterFromRight 400ms var(--ease-dboss) both;
+  will-change: transform, opacity;
+}
+
+.dboss-page-enter-left {
+  animation: pageEnterFromLeft 400ms var(--ease-dboss) both;
+  will-change: transform, opacity;
+}
+
+.dboss-page-exit {
+  animation: pageExit 220ms var(--ease-dboss-exit) both;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+.dboss-stagger {
+  animation: staggerReveal 380ms var(--ease-dboss) both;
+  animation-delay: calc(var(--stagger-i, 0) * 55ms);
+  will-change: transform, opacity;
+}
+
+.dboss-neon-edge {
+  animation: neonBorderPulse 3.2s ease-in-out infinite;
 }
 
 .animate-status-pulse {
@@ -151,11 +431,32 @@
   .animate-spin-slow,
   .animate-float-aura,
   .animate-shimmer,
-  .animate-status-pulse {
-    animation: none;
+  .animate-status-pulse,
+  .dboss-neon-edge,
+  .dboss-btn-primary:hover:not(:disabled)::after {
+    animation: none !important;
   }
+
   .animate-check-pop,
-  .animate-card-reveal {
-    animation-duration: 1ms;
+  .animate-card-reveal,
+  .dboss-section-enter,
+  .dboss-section-exit,
+  .dboss-modal-enter,
+  .dboss-modal-exit,
+  .dboss-backdrop-enter,
+  .dboss-backdrop-exit,
+  .dboss-page-enter-right,
+  .dboss-page-enter-left,
+  .dboss-page-exit,
+  .dboss-stagger,
+  .dboss-ripple {
+    animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
+  }
+
+  .dboss-btn-primary,
+  .dboss-btn-neon,
+  .dboss-card {
+    transition-duration: 1ms !important;
   }
 }

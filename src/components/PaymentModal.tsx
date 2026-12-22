@@ -85,8 +85,8 @@ export function PaymentModal({
   // ---------------------------------------------------------------------------
   if (order.status === 'FAILED') {
     return (
-      <div className="w-full max-w-[404px] animate-card-reveal">
-        <section className="dboss-card rounded-[22px] px-7 py-8 text-center">
+      <div key="modal-failed" className="w-full max-w-[404px] dboss-modal-enter">
+        <section className="dboss-card dboss-card-glow rounded-[22px] px-7 py-8 text-center">
           <div className="mb-4 flex justify-center">
             <DivyamLogo className="h-16 w-16" />
           </div>
@@ -126,7 +126,7 @@ export function PaymentModal({
           <button
             type="button"
             onClick={onCloseToHome}
-            className="mt-3 flex h-11 w-full cursor-pointer items-center justify-center rounded-[11px] border border-slate-700/80 bg-slate-900/70 text-xs font-semibold tracking-[0.1em] text-slate-300 uppercase transition-colors hover:bg-slate-800/80"
+            className="dboss-btn-neon mt-3 flex h-11 w-full cursor-pointer items-center justify-center rounded-[11px] border border-slate-700/80 bg-slate-900/70 text-xs font-semibold tracking-[0.1em] text-slate-300 uppercase hover:bg-slate-800/80"
           >
             Back to Home
           </button>
@@ -140,8 +140,8 @@ export function PaymentModal({
   // ---------------------------------------------------------------------------
   if (order.status === 'CANCELLED') {
     return (
-      <div className="w-full max-w-[404px] animate-card-reveal">
-        <section className="dboss-card rounded-[22px] px-7 py-8 text-center">
+      <div key="modal-cancelled" className="w-full max-w-[404px] dboss-modal-enter">
+        <section className="dboss-card dboss-card-glow rounded-[22px] px-7 py-8 text-center">
           <div className="mb-4 flex justify-center">
             <DivyamLogo className="h-16 w-16" />
           </div>
@@ -176,6 +176,72 @@ export function PaymentModal({
           <button
             type="button"
             onClick={onCloseToHome}
+            className="dboss-btn-neon mt-3 flex h-11 w-full cursor-pointer items-center justify-center rounded-[11px] border border-slate-700/80 bg-slate-900/70 text-xs font-semibold tracking-[0.1em] text-slate-300 uppercase hover:bg-slate-800/80"
+          >
+            Back to Home
+          </button>
+        </section>
+      </div>
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // STATUS: Payment Verified, but Admin Key Delivery is Currently Inactive
+  // ---------------------------------------------------------------------------
+  if (order.status === 'SUCCESS' && !order.licenseKey) {
+    return (
+      <div key="modal-paused" className="w-full max-w-[404px] dboss-modal-enter">
+        <section className="dboss-card dboss-card-glow rounded-[22px] px-7 py-8 text-center">
+          <div className="mb-4 flex justify-center">
+            <DivyamLogo className="h-16 w-16" />
+          </div>
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border border-amber-400/40 bg-amber-500/12 text-amber-300">
+            <ShieldAlert className="h-7 w-7" aria-hidden="true" />
+          </div>
+          <h2 className="mt-5 font-[var(--font-display)] text-[22px] font-bold text-white uppercase tracking-wide">
+            Key Delivery Paused
+          </h2>
+          <p className="mt-2.5 text-sm leading-relaxed text-slate-300">
+            {order.errorMessage ||
+              'Your payment is verified, but the license key is currently inactive. Please check back shortly or contact support with your Order ID.'}
+          </p>
+
+          <div className="mt-4 rounded-xl border border-slate-800 bg-slate-950/70 px-4 py-3 text-left text-xs space-y-2 font-mono tabular-nums">
+            <div className="flex justify-between gap-2">
+              <span className="text-slate-500">Order ID</span>
+              <span className="text-slate-200 truncate">{order.orderId}</span>
+            </div>
+            <div className="flex justify-between gap-2">
+              <span className="text-slate-500">Payment</span>
+              <span className="text-emerald-400 font-semibold">VERIFIED</span>
+            </div>
+            <div className="flex justify-between gap-2">
+              <span className="text-slate-500">Key Status</span>
+              <span className="text-amber-300 font-semibold">INACTIVE</span>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => onVerify()}
+            disabled={isVerifying}
+            className="dboss-btn-primary mt-6 flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-[11px] font-[var(--font-display)] text-sm font-bold tracking-[0.1em] text-slate-950 uppercase disabled:cursor-wait"
+          >
+            {isVerifying ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                <span>Checking...</span>
+              </>
+            ) : (
+              <>
+                <RefreshCw className="h-4 w-4" aria-hidden="true" />
+                <span>Check Key Status</span>
+              </>
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={onCloseToHome}
             className="mt-3 flex h-11 w-full cursor-pointer items-center justify-center rounded-[11px] border border-slate-700/80 bg-slate-900/70 text-xs font-semibold tracking-[0.1em] text-slate-300 uppercase transition-colors hover:bg-slate-800/80"
           >
             Back to Home
@@ -190,8 +256,8 @@ export function PaymentModal({
   // ---------------------------------------------------------------------------
   if (order.status === 'VERIFICATION_ERROR') {
     return (
-      <div className="w-full max-w-[404px] animate-card-reveal">
-        <section className="dboss-card rounded-[22px] px-7 py-8 text-center">
+      <div key="modal-error" className="w-full max-w-[404px] dboss-modal-enter">
+        <section className="dboss-card dboss-card-glow rounded-[22px] px-7 py-8 text-center">
           <div className="mb-4 flex justify-center">
             <DivyamLogo className="h-16 w-16" />
           </div>
@@ -266,7 +332,7 @@ export function PaymentModal({
           <button
             type="button"
             onClick={onCloseToHome}
-            className="mt-3 flex h-11 w-full cursor-pointer items-center justify-center rounded-[11px] border border-slate-700/80 bg-slate-900/70 text-xs font-semibold tracking-[0.1em] text-slate-300 uppercase transition-colors hover:bg-slate-800/80"
+            className="dboss-btn-neon mt-3 flex h-11 w-full cursor-pointer items-center justify-center rounded-[11px] border border-slate-700/80 bg-slate-900/70 text-xs font-semibold tracking-[0.1em] text-slate-300 uppercase hover:bg-slate-800/80"
           >
             Back to Purchase Card
           </button>
@@ -282,16 +348,16 @@ export function PaymentModal({
   const isInitiated = order.status === 'INITIATED';
 
   return (
-    <div className="w-full max-w-[404px] animate-card-reveal">
+    <div key={`modal-${order.status}`} className="w-full max-w-[404px] dboss-modal-enter">
       <section
-        className="dboss-card relative overflow-hidden rounded-[22px] px-6 py-7 sm:px-7"
+        className="dboss-card dboss-card-glow relative overflow-hidden rounded-[22px] px-6 py-7 sm:px-7"
         aria-labelledby="complete-payment-heading"
       >
         <div
-          className="pointer-events-none absolute inset-x-10 top-0 h-px"
+          className="dboss-neon-edge pointer-events-none absolute inset-x-10 top-0 h-px"
           style={{
             background:
-              'linear-gradient(90deg, transparent 0%, rgba(103, 232, 249, 0.85) 50%, transparent 100%)',
+              'linear-gradient(90deg, transparent 0%, rgba(103, 232, 249, 0.9) 50%, transparent 100%)',
           }}
         />
 
@@ -372,7 +438,7 @@ export function PaymentModal({
           {safeUpiIntent && (
             <a
               href={safeUpiIntent}
-              className="flex h-10 w-full items-center justify-center gap-2 rounded-[10px] border border-cyan-500/35 bg-slate-900/80 text-xs font-bold tracking-[0.1em] text-cyan-200 uppercase transition-colors hover:bg-slate-800/90"
+              className="dboss-btn-neon flex h-10 w-full items-center justify-center gap-2 rounded-[10px] border border-cyan-500/35 bg-slate-900/80 text-xs font-bold tracking-[0.1em] text-cyan-200 uppercase hover:bg-slate-800/90"
             >
               <Smartphone className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Pay via UPI App</span>
@@ -383,7 +449,7 @@ export function PaymentModal({
             <a
               href={safeCheckoutUrl}
               rel="noopener noreferrer"
-              className="flex h-10 w-full items-center justify-center gap-2 rounded-[10px] border border-sky-400/40 bg-sky-500/15 text-xs font-bold tracking-[0.1em] text-sky-200 uppercase transition-colors hover:bg-sky-500/25"
+              className="dboss-btn-neon flex h-10 w-full items-center justify-center gap-2 rounded-[10px] border border-sky-400/40 bg-sky-500/15 text-xs font-bold tracking-[0.1em] text-sky-200 uppercase hover:bg-sky-500/25"
             >
               <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Open FamGateway Checkout</span>
@@ -442,7 +508,7 @@ export function PaymentModal({
           type="button"
           onClick={onCancelOrder}
           disabled={isVerifying || isCancelling}
-          className="mt-2.5 flex h-10 w-full cursor-pointer items-center justify-center rounded-[10px] border border-slate-700/80 bg-transparent text-xs font-semibold tracking-[0.1em] text-slate-300 uppercase transition-colors hover:border-slate-600 hover:bg-slate-900/60 disabled:opacity-60"
+          className="dboss-btn-neon mt-2.5 flex h-10 w-full cursor-pointer items-center justify-center rounded-[10px] border border-slate-700/80 bg-transparent text-xs font-semibold tracking-[0.1em] text-slate-300 uppercase hover:border-slate-500 hover:bg-slate-900/60 disabled:opacity-60"
         >
           {isCancelling ? 'Cancelling...' : 'Cancel'}
         </button>

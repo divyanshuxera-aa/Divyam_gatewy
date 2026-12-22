@@ -37,21 +37,24 @@ export function SuccessScreen({ order, onProceed }: SuccessScreenProps) {
   }
 
   return (
-    <div className="w-full max-w-[404px] animate-card-reveal">
+    <div className="w-full max-w-[404px]">
       <section
-        className="dboss-card relative overflow-hidden rounded-[22px] px-7 py-8 sm:px-8 text-center"
+        className="dboss-card dboss-card-glow relative overflow-hidden rounded-[22px] px-7 py-8 sm:px-8 text-center"
         aria-labelledby="payment-success-heading"
       >
         <div
-          className="pointer-events-none absolute inset-x-8 top-0 h-px"
+          className="dboss-neon-edge pointer-events-none absolute inset-x-8 top-0 h-px"
           style={{
             background:
-              'linear-gradient(90deg, transparent 0%, rgba(52, 211, 153, 0.9) 50%, transparent 100%)',
+              'linear-gradient(90deg, transparent 0%, rgba(52, 211, 153, 0.92) 50%, transparent 100%)',
           }}
         />
 
         {/* Official DIVYAM BOSS logo + animated success ring */}
-        <div className="flex flex-col items-center">
+        <div
+          className="flex flex-col items-center dboss-stagger"
+          style={{ '--stagger-i': 0 } as React.CSSProperties}
+        >
           <DivyamLogo className="h-20 w-20 sm:h-22 sm:w-22" />
           <div className="relative mt-3 flex h-14 w-14 items-center justify-center">
             <span className="absolute inset-0 rounded-full bg-emerald-400/20 blur-xl" aria-hidden="true" />
@@ -61,18 +64,23 @@ export function SuccessScreen({ order, onProceed }: SuccessScreenProps) {
           </div>
         </div>
 
-        <h2
-          id="payment-success-heading"
-          className="mt-5 font-[var(--font-display)] text-[24px] font-bold tracking-[0.06em] text-white uppercase leading-tight"
-        >
-          Payment Successful
-        </h2>
-        <p className="mt-1.5 text-xs font-semibold tracking-[0.16em] text-cyan-300 uppercase">
-          DIVYAM BOSS PREMIUM ACTIVATED
-        </p>
+        <div className="dboss-stagger" style={{ '--stagger-i': 1 } as React.CSSProperties}>
+          <h2
+            id="payment-success-heading"
+            className="mt-5 font-[var(--font-display)] text-[24px] font-bold tracking-[0.06em] text-white uppercase leading-tight"
+          >
+            Payment Successful
+          </h2>
+          <p className="mt-1.5 text-xs font-semibold tracking-[0.16em] text-cyan-300 uppercase">
+            DIVYAM BOSS PREMIUM ACTIVATED
+          </p>
+        </div>
 
         {/* License Key Delivery Box */}
-        <div className="mt-6 rounded-xl border border-cyan-400/35 bg-slate-950/85 p-4 shadow-[inset_0_0_24px_rgba(6,182,212,0.08)]">
+        <div
+          className="mt-6 rounded-xl border border-cyan-400/35 bg-slate-950/85 p-4 shadow-[inset_0_0_24px_rgba(6,182,212,0.08)] dboss-stagger"
+          style={{ '--stagger-i': 2 } as React.CSSProperties}
+        >
           <p className="text-[11px] font-semibold tracking-[0.12em] text-slate-400 uppercase">
             Your License Key
           </p>
@@ -83,7 +91,7 @@ export function SuccessScreen({ order, onProceed }: SuccessScreenProps) {
           <button
             type="button"
             onClick={handleCopyKey}
-            className={`mt-4 flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-[10px] border text-xs font-bold tracking-[0.12em] uppercase transition-all ${
+            className={`dboss-btn-neon mt-4 flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-[10px] border text-xs font-bold tracking-[0.12em] uppercase ${
               copied
                 ? 'border-emerald-400/60 bg-emerald-500/20 text-emerald-200'
                 : 'border-cyan-400/40 bg-cyan-500/12 text-cyan-200 hover:bg-cyan-500/22'
@@ -103,14 +111,17 @@ export function SuccessScreen({ order, onProceed }: SuccessScreenProps) {
           </button>
 
           {copied && (
-            <p className="mt-2 text-[11.5px] font-medium text-emerald-300" role="status">
+            <p className="mt-2 text-[11.5px] font-medium text-emerald-300 dboss-stagger" role="status">
               License key copied to clipboard.
             </p>
           )}
         </div>
 
         {/* Verified Receipt Details */}
-        <div className="mt-4 rounded-xl border border-slate-800/90 bg-slate-950/60 px-4 py-3 text-left text-xs space-y-1.5 font-mono tabular-nums">
+        <div
+          className="mt-4 rounded-xl border border-slate-800/90 bg-slate-950/60 px-4 py-3 text-left text-xs space-y-1.5 font-mono tabular-nums dboss-stagger"
+          style={{ '--stagger-i': 3 } as React.CSSProperties}
+        >
           <div className="flex items-center justify-between gap-2">
             <span className="text-slate-500 font-sans">Order ID</span>
             <span className="text-slate-200 truncate">{order.orderId}</span>
@@ -134,12 +145,16 @@ export function SuccessScreen({ order, onProceed }: SuccessScreenProps) {
         <button
           type="button"
           onClick={onProceed}
-          className="dboss-btn-primary mt-6 flex h-12 w-full cursor-pointer items-center justify-center rounded-[11px] font-[var(--font-display)] text-[14px] font-bold tracking-[0.12em] text-slate-950 uppercase"
+          className="dboss-btn-primary mt-6 flex h-12 w-full cursor-pointer items-center justify-center rounded-[11px] font-[var(--font-display)] text-[14px] font-bold tracking-[0.12em] text-slate-950 uppercase dboss-stagger"
+          style={{ '--stagger-i': 4 } as React.CSSProperties}
         >
           Proceed
         </button>
 
-        <div className="mt-4 flex items-center justify-center gap-1.5 text-[11px] text-slate-500">
+        <div
+          className="mt-4 flex items-center justify-center gap-1.5 text-[11px] text-slate-500 dboss-stagger"
+          style={{ '--stagger-i': 5 } as React.CSSProperties}
+        >
           <ShieldCheck className="h-3.5 w-3.5 text-emerald-400/80" aria-hidden="true" />
           <span>Server-verified payment via FamGateway</span>
         </div>
